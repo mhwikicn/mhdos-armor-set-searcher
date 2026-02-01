@@ -184,7 +184,7 @@ const transformTorsoUpDecoPermutation = (perm: DecoPermutation, torsoUp: number)
     const newDeco: Decoration = {
       ...d,
       affectedByTorsoUp: true,
-      name: d.name.concat(' (TorsoUp)'),
+      name: d.name.concat(' (胴系统倍加)'),
       skills: newSkills,
     }
 
