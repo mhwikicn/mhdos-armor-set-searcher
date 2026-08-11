@@ -1043,7 +1043,7 @@
       "category": 6,
       "id": 137,
       "isPositive": true,
-      "name": "<反动>反动轻减+2",
+      "name": "<反冲>反冲轻减+2",
       "requiredPoints": 15,
       "requiredSkill": "52"
     },
@@ -1051,7 +1051,7 @@
       "category": 6,
       "id": 136,
       "isPositive": true,
-      "name": "<反动>反动轻减+1",
+      "name": "<反冲>反冲轻减+1",
       "requiredPoints": 10,
       "requiredSkill": "52"
     }
