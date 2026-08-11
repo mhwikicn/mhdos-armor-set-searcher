@@ -1,11 +1,11 @@
-import { DUMMY_PIECE, MAX_RARITY, TORSO_UP_ID } from '../data-provider/data-provider.module'
+import { DUMMY_PIECE, MAX_HRLIMIT, TORSO_UP_ID } from '../data-provider/data-provider.module'
 import ArmorPiece from '../data-provider/models/equipment/ArmorPiece'
 import ArmorType from '../data-provider/models/equipment/ArmorType'
 import Charm from '../data-provider/models/equipment/Charm'
 import EquipmentCategory from '../data-provider/models/equipment/EquipmentCategory'
 import EquipmentMin from '../data-provider/models/equipment/EquipmentMin'
 import EquipmentSkills from '../data-provider/models/equipment/EquipmentSkills'
-import Rarity from '../data-provider/models/equipment/Rarity'
+import HRlimit from '../data-provider/models/equipment/HRlimit'
 import SkilledItem from '../data-provider/models/equipment/SkilledItem'
 import Slots from '../data-provider/models/equipment/Slots'
 import SkillActivation from '../data-provider/models/skills/SkillActivation'
@@ -18,20 +18,20 @@ const filterExclusions = (piece: ArmorPiece, exclusionNames: string[]) => {
   return !exclusionNames.includes(piece.name)
 }
 
-const filterRarity = (item: SkilledItem, rarity: Rarity) => {
-  return item.rarity <= rarity
+const filterHRlimit = (item: SkilledItem, hrlimit: HRlimit) => {
+  return item.hrlimit <= hrlimit
 }
 
 const filterHasSkill = (item: SkilledItem, desiredSkills: SkillActivation[]) => {
   return desiredSkills.some((act) => {
     const s = item.skills.get(act.requiredSkill)
-    return s && s > 0
+    return s !== undefined && s !== 0
   })
 }
 
-const applyRarityFilter = (items: SkilledItem[], rarity: Rarity) => {
-  if (rarity === MAX_RARITY) return items
-  return items.filter(x => filterRarity(x, rarity))
+const applyHRlimitFilter = (items: SkilledItem[], hrlimit: HRlimit) => {
+  if (hrlimit === MAX_HRLIMIT) return items
+  return items.filter(x => filterHRlimit(x, hrlimit))
 }
 
 const applyCharmFilter = (charms: Charm[], skills: SkillActivation[]) => {
@@ -44,7 +44,7 @@ const applyCharmFilter = (charms: Charm[], skills: SkillActivation[]) => {
         name: `${slots}孔护符`,
         slots: slots as Slots,
         category: EquipmentCategory.CHARM,
-        rarity: 0,
+        hrlimit: 0,
         skills: new EquipmentSkills(),
       }
       genericSlotCharms.push(newC)
@@ -69,78 +69,64 @@ const applyCharmFilter = (charms: Charm[], skills: SkillActivation[]) => {
 
 const applyArmorFilter = (
   pieces: ArmorPiece[],
-  rarity: Rarity,
+  hrlimit: HRlimit,
   type: ArmorType,
   category: EquipmentCategory,
   pin: EquipmentMin | undefined,
   exclusions: EquipmentMin[],
   skills: SkillActivation[],
+  defenseMode: 'min' | 'max',
 ) => {
-  if (pin) return [pieces.find(x => x.name === pin.name)!]
+  if (pin) return [pieces.find(x => x.name === pin.name)!];
 
-  const excludedNames = exclusions.map(e => e.name)
+  const excludedNames = exclusions.map(e => e.name);
 
-  const rarityFiltered = applyRarityFilter(pieces, rarity) as ArmorPiece[]
-  const typeFiltered = rarityFiltered.filter(p => filterType(p, type))
-  const exclusionFiltered = typeFiltered.filter(p => filterExclusions(p, excludedNames))
-  const sorted = exclusionFiltered.sort((a, b) => b.defense.max - a.defense.max)
+  const hrlimitFiltered = applyHRlimitFilter(pieces, hrlimit) as ArmorPiece[];
+  const typeFiltered = hrlimitFiltered.filter(p => filterType(p, type));
+  const exclusionFiltered = typeFiltered.filter(p => filterExclusions(p, excludedNames));
+  const sorted = exclusionFiltered.sort((a, b) => {
+    const aDef = defenseMode === 'min' ? a.defense.base : a.defense.max;
+    const bDef = defenseMode === 'min' ? b.defense.base : b.defense.max;
+    return bDef - aDef;
+  });
 
-  // find generic slot pieces with highest defense
-  const genericSlotPieces: ArmorPiece[] = []
-  for (const slots of [3, 2, 1]) {
-    const x = sorted.find(p => p.slots === slots)
-    if (x) {
-      const p: ArmorPiece = {
-        type: x.type,
-        defense: x.defense,
-        resistance: x.resistance,
-        name: `${slots}孔防具`,
-        slots: slots as Slots,
-        category: x.category,
-        rarity: x.rarity,
-        skills: new EquipmentSkills(),
-        isGeneric: true,
-      }
-      if (filterExclusions(p, excludedNames)) genericSlotPieces.push(p)
-    }
+  const skillMatched = sorted.filter(x => filterHasSkill(x, skills));
+  const matchedNames = new Set(skillMatched.map(x => x.name));
+
+  const extraPieces: ArmorPiece[] = [];
+
+  for (const slots of [3, 2, 1] as Slots[]) {
+    const foundList = sorted.filter(
+      p => p.slots === slots && !matchedNames.has(p.name) && filterExclusions(p, excludedNames)
+    );
+    extraPieces.push(...foundList);
+    foundList.forEach(p => matchedNames.add(p.name));
   }
 
-  // find piece with torso up with highest defense
-  const torsoUpPieces: ArmorPiece[] = [sorted.find(p => p.skills.has(TORSO_UP_ID))]
-    .filter(x => x !== undefined)
-    .map(x => {
-      const renamed: ArmorPiece = {
-        ...x!,
-        name: '胴系统倍加防具',
-        isGeneric: true,
-      }
-      return renamed
-    })
-    .filter(x => filterExclusions(x, excludedNames)) as ArmorPiece[]
+  const torsoUpList = sorted.filter(
+  p => p.skills.has(TORSO_UP_ID) && !matchedNames.has(p.name) && filterExclusions(p, excludedNames)
+  );
+  extraPieces.push(...torsoUpList);
+  torsoUpList.forEach(p => matchedNames.add(p.name));
 
-  // build list of pieces with wanted skills, with slots, or with torso up
-  const result = sorted
-    .filter(x => filterHasSkill(x, skills))
-    .concat(...genericSlotPieces)
-    .concat(...torsoUpPieces)
+  const result = skillMatched.concat(extraPieces);
 
-  // return list with dummy element if there are no pieces
   if (result.length === 0) {
     return [{
       ...DUMMY_PIECE,
       type,
       category,
-    }]
+    }];
   }
 
-  return result
-}
+  return result;
+};
 
 export {
   filterType,
-  filterRarity,
+  filterHRlimit,
   filterHasSkill,
-  applyRarityFilter,
+  applyHRlimitFilter,
   applyCharmFilter,
   applyArmorFilter,
 }

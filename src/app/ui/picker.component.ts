@@ -61,19 +61,54 @@ const renderCategories = (skillCategories: string[]) => {
 }
 
 const renderActivations = (skillActivation: SkillActivationMap) => {
-  skillActivation.forEach((activationList) => {
-    activationList
-      .filter(activation => activation.isPositive)
-      .reverse()
-      .forEach((activation) => {
-        const node = htmlToElement(`
-          <div class="search-picker-activation" data-skill="${activation.requiredSkill}" data-points="${activation.requiredPoints}" data-id="${activation.id}">
-            <input style="float:left;" type="checkbox">
-            <div class="search-picker-activation-name">${activation.name}</div>
-          </div>
-        `)
-        document.getElementById(`search-picker-category-${activation.category}`)!.appendChild(node)
-      })
+
+  const allActivations: SkillActivation[] = []
+  for (const activationList of skillActivation.values()) {
+    allActivations.push(...activationList)
+  }
+
+  const grouped = new Map<number, SkillActivation[]>()
+  for (const act of allActivations) {
+    const cat = act.category
+    if (!grouped.has(cat)) grouped.set(cat, [])
+    grouped.get(cat)!.push(act)
+  }
+
+  for (const [cat, list] of grouped) {
+    list.sort((a, b) => {
+      const coreA = (a.name.match(/<(.*?)>/) || [])[1] || a.name
+      const coreB = (b.name.match(/<(.*?)>/) || [])[1] || b.name
+
+      let cmp = coreA.localeCompare(coreB, 'zh-Hans-CN', { sensitivity: 'accent' })
+      if (cmp !== 0) return cmp
+
+      cmp = a.requiredPoints - b.requiredPoints
+      if (cmp !== 0) return cmp
+
+      return a.name.localeCompare(b.name)
+    })
+
+    // 渲染
+    for (const activation of list) {
+      const isNegative = !activation.isPositive
+      const node = htmlToElement(`
+        <div class="search-picker-activation ${isNegative ? 'negative-skill-item' : ''}"
+             data-skill="${activation.requiredSkill}"
+             data-points="${activation.requiredPoints}"
+             data-id="${activation.id}">
+          <input style="float:left;" type="checkbox">
+          <div class="search-picker-activation-name">${activation.name}</div>
+        </div>
+      `)
+      document.getElementById(`search-picker-category-${activation.category}`)!.appendChild(node)
+    }
+  }
+}
+
+const updateNegativeSkillsVisibility = (show: boolean) => {
+  const items = document.querySelectorAll('.negative-skill-item') as NodeListOf<HTMLElement>
+  items.forEach(el => {
+    el.style.display = show ? '' : 'none'
   })
 }
 
@@ -109,4 +144,5 @@ export {
   renderSkillPicker,
   getSkillActivations,
   resetSkillActivations,
+  updateNegativeSkillsVisibility,
 }

@@ -1,11 +1,13 @@
 import ArmorType from '../../data-provider/models/equipment/ArmorType'
-import Rarity from '../../data-provider/models/equipment/Rarity'
+import HRlimit from '../../data-provider/models/equipment/HRlimit'
 import Slots from '../../data-provider/models/equipment/Slots'
 
 export default interface GlobalSettings {
   armorType: ArmorType
   weaponSlots: Slots
-  armorRarity: Rarity
-  decoRarity: Rarity
+  armorHRlimit: HRlimit
+  decoHRlimit: HRlimit
   limit: number
+  enableNegativeSkills?: boolean
+  defenseMode: 'min' | 'max';
 }

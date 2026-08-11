@@ -13,10 +13,11 @@ import ArmorSet from './models/ArmorSet'
 import DecoPermutation from '../scorer/models/DecoPermutation'
 import SearchConstraints from './models/SearchConstraints'
 import ScoredSkilledEquipment from '../scorer/models/ScoredSkilledEquipment'
-import { applyArmorFilter, applyCharmFilter, applyRarityFilter, filterHasSkill } from '../data-filter/data-filter.module'
+import { applyArmorFilter, applyCharmFilter, applyHRlimitFilter, filterHasSkill } from '../data-filter/data-filter.module'
 import { pruneDecoPermutations, evaluateListOfDecos, getDecoSlotScoreMap, getScoreFromSkillMap, scoreTorsoUpPieces } from '../scorer/scorer.module'
 import DecoEvaluation from '../scorer/models/DecoEvaluation'
 import DecoMinSlotMap from '../scorer/models/DecoMinSlotMap'
+import UserEquipmentSettings from '../data-provider/models/user/UserEquipmentSettings';
 
 // #region initial search data
 /** get initial armor eval with all dummy pieces */
@@ -47,6 +48,25 @@ const getDecorationVariationsPerSlotLevel = (
   decorations: Decoration[],
   wantedSkills: EquipmentSkills,
 ): Map<Slots, DecoPermutation[]> => {
+  if (wantedSkills.size === 0) {
+    const dummy: Decoration = {
+      name: '无',
+      hrlimit: 0,
+      requiredSlots: 0,
+      skills: new EquipmentSkills(),
+    };
+    const emptyPerm: DecoPermutation = {
+      skills: new EquipmentSkills(),
+      decos: [dummy],
+      score: 0,
+    };
+    return new Map([
+      [0, []],
+      [1, [emptyPerm]],
+      [2, [emptyPerm]],
+      [3, [emptyPerm]],
+    ]);
+  }
   // get all decorations of specific slot
   const rawOneSlots = decorations.filter(d => d.requiredSlots === 1)
   const rawTwoSlots = decorations.filter(d => d.requiredSlots === 2)
@@ -55,7 +75,7 @@ const getDecorationVariationsPerSlotLevel = (
   // create dummy for unused slots
   const dummy: Decoration = {
     name: '无',
-    rarity: 0,
+    hrlimit: 0,
     requiredSlots: 0,
     skills: new EquipmentSkills(),
   }
@@ -265,7 +285,10 @@ const findSets = (
   constraints: SearchConstraints,
   skillData: StaticSkillData,
 ) => {
-  const wantedSkills: EquipmentSkills = new EquipmentSkills(constraints.skillActivations.map(x => [x.requiredSkill, x.requiredPoints]))
+  const positiveActivations = constraints.skillActivations.filter(act => act.isPositive);
+  //const negativeActivations = constraints.skillActivations.filter(act => !act.isPositive);
+  
+  const wantedSkills: EquipmentSkills = new EquipmentSkills(positiveActivations.map(x => [x.requiredSkill, x.requiredPoints]))
   const decoPermutationsPerSlotLevel = getDecorationVariationsPerSlotLevel(decorations, wantedSkills)
   const slotScoreMap = getDecoSlotScoreMap(decoPermutationsPerSlotLevel)
   const initialArmorEval = getIntiailArmorEval(constraints.armorType)
@@ -307,7 +330,6 @@ const findSets = (
     maximumRemainingScore.push(sumOfAllIterations)
   })
 
-  let length = 0
   const validSets: ArmorSet[] = []
   // try all viable armor permuations
   for (const armorEvaluation of getArmorPermutations(
@@ -329,11 +351,16 @@ const findSets = (
     // build and append set if there is any deco eval
     if (decoEvaluation) {
       const set = new ArmorSet(armorEvaluation, decoEvaluation, skillData.skillActivation)
-      validSets.push(set)
-
-      // exit if enough sets found
-      if (length === constraints.limit - 1) break
-      length++
+      const allSelectedActivated = constraints.skillActivations.every(selectedAct =>
+        set.evaluation.activations.some(activatedAct =>
+          activatedAct.requiredSkill === selectedAct.requiredSkill &&
+          activatedAct.requiredPoints === selectedAct.requiredPoints
+        )
+      );
+      if (allSelectedActivated) {
+        validSets.push(set)
+        if (validSets.length === constraints.limit) break;
+      }
     }
   }
 
@@ -349,14 +376,37 @@ const search = (
   constraints: SearchConstraints,
   skillData: StaticSkillData,
 ) => {
-  const a = armorPieces
-    .map((piecesOfCategory, i) => {
-      return applyArmorFilter(piecesOfCategory, constraints.armorRarity, constraints.armorType, i, constraints.pins[i], constraints.exclusions[i], constraints.skillActivations)
-    })
+  let a = armorPieces.map((piecesOfCategory, i) => {
+    return applyArmorFilter(
+      piecesOfCategory,
+      constraints.armorHRlimit,
+      constraints.armorType,
+      i,
+      constraints.pins[i],
+      constraints.exclusions[i],
+      constraints.skillActivations,
+      constraints.defenseMode
+    );
+  });
   const c = applyCharmFilter(charms, constraints.skillActivations)
-  const d = applyRarityFilter(decorations, constraints.decoRarity)
+  const decorationExclusions = UserEquipmentSettings.Instance.decorationExclusions;
+  let d = applyHRlimitFilter(decorations, constraints.decoHRlimit)
     .filter(x => filterHasSkill(x, constraints.skillActivations))
-
+    .filter(deco => !decorationExclusions.includes(deco.name));
+  const allNegative = constraints.skillActivations.every(act => !act.isPositive);
+  if (allNegative) {
+    const MAX_CANDIDATES = 50;
+    a = a.map(list => {
+      const filtered = list.filter(p => !p.isGeneric);
+      return filtered
+        .sort((p1, p2) => {
+          const d1 = constraints.defenseMode === 'min' ? p1.defense.base : p1.defense.max;
+          const d2 = constraints.defenseMode === 'min' ? p2.defense.base : p2.defense.max;
+          return d2 - d1;
+        })
+        .slice(0, MAX_CANDIDATES);
+    });
+  }
   return findSets(
     a,
     d as Decoration[],

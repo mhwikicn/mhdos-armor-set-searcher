@@ -7,18 +7,18 @@ import SkillActivationMap from './models/skills/SkillActivationMap'
 import Skill from './models/skills/Skill'
 import SkillNameMap from './models/skills/SkillNameMap'
 
-const MAX_RARITY = 7
+const MAX_HRLIMIT = 9
 
-const TORSO_UP_ID = 65
+const TORSO_UP_ID = 43
 
 const DUMMY_PIECE: ArmorPiece = {
-  name: 'None',
+  name: '无',
   type: -1,
   defense: { base: 0, max: 0, maxLr: 0 },
   resistance: [0, 0, 0, 0, 0],
   category: -1,
   slots: 0,
-  rarity: 0,
+  hrlimit: 0,
   skills: new EquipmentSkills(),
   isGeneric: true,
 }
@@ -109,7 +109,7 @@ const getSkillActivationMap = async (): Promise<SkillActivationMap> => {
 }
 
 export {
-  MAX_RARITY,
+  MAX_HRLIMIT,
   TORSO_UP_ID,
   DUMMY_PIECE,
   getHead,

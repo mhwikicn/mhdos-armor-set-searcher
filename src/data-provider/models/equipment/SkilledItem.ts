@@ -1,7 +1,7 @@
 import EquipmentSkills from './EquipmentSkills'
-import Rarity from './Rarity'
+import HRlimit from './HRlimit'
 
 export default interface SkilledItem {
-    rarity: Rarity,
+    hrlimit: HRlimit,
     skills: EquipmentSkills,
 }

@@ -1,10 +1,11 @@
-import Rarity from './Rarity'
+import HRlimit from './HRlimit'
 import SkilledItem from './SkilledItem'
 import Slots from './Slots'
 
 export default interface Decoration extends SkilledItem {
   name: string;
   requiredSlots: Slots;
-  rarity: Rarity;
+  hrlimit: HRlimit;
   affectedByTorsoUp?: boolean;
+  id?: string;
 }

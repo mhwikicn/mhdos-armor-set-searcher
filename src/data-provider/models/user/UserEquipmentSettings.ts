@@ -8,12 +8,14 @@ export default class UserEquipmentSettings {
   pins: (EquipmentMin | undefined)[]
 
   exclusions: EquipmentMin[][]
+  decorationExclusions: string[] = [];
 
   isActive: boolean
 
   private constructor () {
     this.pins = []
     this.exclusions = []
+    this.decorationExclusions = [];
 
     const supportedCategoires = [
       EquipmentCategory.HEAD,
@@ -57,6 +59,18 @@ export default class UserEquipmentSettings {
     this.exclusions[x.category].splice(index, 1)
   }
 
+  addDecorationExclusion(name: string): void {
+    if (!this.decorationExclusions.includes(name)) {
+      this.decorationExclusions.push(name);
+    }
+  }
+  removeDecorationExclusion(name: string): void {
+    this.decorationExclusions = this.decorationExclusions.filter(n => n !== name);
+  }
+  hasDecorationExclusion(name: string): boolean {
+    return this.decorationExclusions.includes(name);
+  }
+
   /** returns true if pin is same as given element */
   hasPin (x: EquipmentMin | undefined): boolean {
     if (!x) return false
@@ -74,7 +88,11 @@ export default class UserEquipmentSettings {
 
   /** serializes settings as json */
   serialize (): string {
-    return JSON.stringify({ pins: this.pins, exclusions: this.exclusions })
+    return JSON.stringify({
+      pins: this.pins,
+      exclusions: this.exclusions,
+      decorationExclusions: this.decorationExclusions,
+    });
   }
 
   /** populate settings from json */
@@ -82,9 +100,11 @@ export default class UserEquipmentSettings {
     const parsed = JSON.parse(raw) as {
       pins: (EquipmentMin | undefined)[];
       exclusions: EquipmentMin[][];
+      decorationExclusions?: string[];
 
     }
     this.pins = parsed.pins
     this.exclusions = parsed.exclusions
+    this.decorationExclusions = parsed.decorationExclusions || [];
   }
 }
