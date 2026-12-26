@@ -6773,7 +6773,7 @@
       "base": 10,
       "max": 17
     },
-    "name": "混沌包包头(LV1+)",
+    "name": "混沌包子头(LV1+)",
     "rarity": 5,
     "hrlimit": 1,
     "resistance": [
@@ -6797,7 +6797,7 @@
       "base": 13,
       "max": 17
     },
-    "name": "混沌包包头(LV3+)",
+    "name": "混沌包子头(LV3+)",
     "rarity": 5,
     "hrlimit": 1,
     "resistance": [
@@ -6821,7 +6821,7 @@
       "base": 17,
       "max": 17
     },
-    "name": "混沌包包头(LV5+)",
+    "name": "混沌包子头(LV5+)",
     "rarity": 5,
     "hrlimit": 1,
     "resistance": [
@@ -6845,7 +6845,7 @@
       "base": 21,
       "max": 21
     },
-    "name": "混沌包包头(LV7+)",
+    "name": "混沌包子头(LV7+)",
     "rarity": 5,
     "hrlimit": 6,
     "resistance": [
